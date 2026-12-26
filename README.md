@@ -25,7 +25,6 @@ Unlike traditional dictionaries that require you to know the word to find its me
 - Node.js 26 or higher
 - npm or yarn
 - Anthropic API key
-- Vercel account (for KV storage)
 
 ### Installation
 
@@ -44,8 +43,6 @@ Unlike traditional dictionaries that require you to know the word to find its me
    Create a `.env.local` file in the root directory with the following variables:
    ```
    ANTHROPIC_KEY=your_anthropic_api_key
-   REDIS_URL=your_redis_url_or_vercel_kv_url
-   ADMIN_PASSWORD=password_for_clearing_history
    ```
 
 4. **Run the development server**
@@ -68,7 +65,7 @@ Unlike traditional dictionaries that require you to know the word to find its me
    - Etymology information
    - Related words or synonyms
 5. **Click the sound icon** next to the word to hear its pronunciation
-6. Your search is automatically saved to your word history
+6. Your search is automatically saved to your word history, in your browser only
 
 ## 🛠️ Tech Stack
 
@@ -77,7 +74,7 @@ Unlike traditional dictionaries that require you to know the word to find its me
 - **State Management**: React Hooks
 - **API**: Next.js API Routes
 - **AI**: Claude Haiku 5.5
-- **Storage**: Vercel KV (Redis)
+- **Storage**: Word history is kept in the browser (localStorage)
 - **Testing**: Jest, React Testing Library
 - **CI/CD**: GitHub Actions, Vercel
 
@@ -121,7 +118,7 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 ## 🙏 Acknowledgements
 
 - Anthropic for the Claude API
-- Vercel for hosting and KV storage
+- Vercel for hosting
 - The Next.js team for the amazing framework
 - [Prakriti Rai](https://raipk.com/) for UI design help and support
 - All contributors who have helped improve this project

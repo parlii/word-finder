@@ -23,36 +23,11 @@ const mockWindowInnerWidth = (width: number) => {
   window.dispatchEvent(new Event('resize'));
 };
 
-// Mock fetch for history API
-global.fetch = jest.fn().mockImplementation((url) => {
-  if (url === '/api/history') {
-    return Promise.resolve({
-      ok: true,
-      json: () => Promise.resolve({
-        history: [
-          {
-            id: '1',
-            word: 'Test',
-            description: 'A sample test item',
-            language: 'English',
-            timestamp: Date.now(),
-          },
-          {
-            id: '2',
-            word: 'Example',
-            description: 'Another sample item',
-            language: 'English',
-            timestamp: Date.now(),
-          }
-        ]
-      }),
-    });
-  }
-  return Promise.resolve({
-    ok: true,
-    json: () => Promise.resolve({}),
-  });
-});
+const seedHistory = () =>
+  localStorage.setItem('wordHistory', JSON.stringify([
+    { word: 'Test', description: 'A sample test item', language: 'English', timestamp: 1, completion: '**Test**' },
+    { word: 'Example', description: 'Another sample item', language: 'English', timestamp: 1, completion: '**Example**' }
+  ]));
 
 // Mock SpeechSynthesisUtterance
 global.SpeechSynthesisUtterance = jest.fn().mockImplementation(() => ({
@@ -85,6 +60,7 @@ Object.defineProperty(global, 'speechSynthesis', {
 describe('Responsive History Panel', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    seedHistory();
   });
 
   afterEach(() => {
@@ -210,55 +186,6 @@ describe('Responsive History Panel', () => {
     });
   });
 
-  it('should maintain consistent width during loading on desktop', async () => {
-    // Set desktop width
-    mockWindowInnerWidth(1024);
-
-    // Delay the fetch response to test loading state
-    (global.fetch as jest.Mock).mockImplementationOnce(() => {
-      return new Promise(resolve => {
-        setTimeout(() => {
-          resolve({
-            ok: true,
-            json: () => Promise.resolve({
-              history: [
-                {
-                  id: '1',
-                  word: 'Test',
-                  description: 'A sample test item',
-                  language: 'English',
-                  timestamp: Date.now(),
-                }
-              ]
-            }),
-          });
-        }, 100);
-      });
-    });
-
-    await act(async () => {
-      render(<ReverseLookupForm />);
-    });
-
-    // Click the history button
-    const historyButton = screen.getByText('History');
-    await act(async () => {
-      fireEvent.click(historyButton);
-    });
-
-    // Check for placeholder content during loading
-    await waitFor(() => {
-      const placeholderElements = document.querySelectorAll('.animate-pulse');
-      expect(placeholderElements.length).toBeGreaterThan(0);
-    });
-
-    // Wait for history to load
-    await waitFor(() => {
-      const historyItem = screen.getByText('Test');
-      expect(historyItem).toBeInTheDocument();
-    });
-  });
-
   it('should switch between sidebar and modal when resizing the window', async () => {
     // Start with desktop width
     mockWindowInnerWidth(1024);
@@ -329,74 +256,4 @@ describe('Responsive History Panel', () => {
       expect(modalContent).toBeInTheDocument();
     });
   });
-
-  it('should prevent flickering when loading new history items', async () => {
-    // Set desktop width
-    mockWindowInnerWidth(1024);
-
-    // Mock initial history load
-    (global.fetch as jest.Mock).mockImplementationOnce(() => {
-      return Promise.resolve({
-        ok: true,
-        json: () => Promise.resolve({
-          history: [
-            {
-              id: '1',
-              word: 'Initial',
-              description: 'Initial item',
-              language: 'English',
-              timestamp: Date.now(),
-            }
-          ]
-        }),
-      });
-    });
-
-    await act(async () => {
-      render(<ReverseLookupForm />);
-    });
-
-    // Click the history button
-    const historyButton = screen.getByText('History');
-    await act(async () => {
-      fireEvent.click(historyButton);
-    });
-
-    // Wait for initial history to load
-    await waitFor(() => {
-      const initialItem = screen.getByText('Initial');
-      expect(initialItem).toBeInTheDocument();
-    });
-
-    // Mock a completion that will trigger a history update
-    (global.fetch as jest.Mock).mockImplementationOnce(() => {
-      return Promise.resolve({
-        ok: true,
-        json: () => Promise.resolve({
-          history: [
-            {
-              id: '2',
-              word: 'New',
-              description: 'New item',
-              language: 'English',
-              timestamp: Date.now(),
-            },
-            {
-              id: '1',
-              word: 'Initial',
-              description: 'Initial item',
-              language: 'English',
-              timestamp: Date.now(),
-            }
-          ]
-        }),
-      });
-    });
-
-    // Simulate a completion that would trigger a history update
-    await act(async () => {
-      // The initial item should still be visible during the update
-      expect(screen.getByText('Initial')).toBeInTheDocument();
-    });
-  });
-}); 
+});

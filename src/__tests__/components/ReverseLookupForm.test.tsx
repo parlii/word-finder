@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SUGGESTIONS } from '@/lib/suggestions';
 import ReverseLookupForm from '@/components/ReverseLookupForm';
@@ -11,8 +11,9 @@ jest.mock('react-markdown/lib/react-markdown', () => ({
 // Mock the useCompletion hook
 const mockSetCompletion = jest.fn();
 const mockHandleInputChange = jest.fn();
+let mockCompletionOptions: { onFinish: (prompt: string, completion: string) => void };
 jest.mock('ai/react', () => ({
-  useCompletion: () => ({
+  useCompletion: (options: typeof mockCompletionOptions) => (mockCompletionOptions = options, {
     completion: '',
     setCompletion: mockSetCompletion,
     input: '',
@@ -87,6 +88,17 @@ describe('ReverseLookupForm Component', () => {
 
     const description = mockHandleInputChange.mock.calls[0][0].target.value;
     expect(SUGGESTIONS).toContain(description);
+  });
+
+  it('adds a finished lookup to the open history panel', async () => {
+    localStorage.clear();
+    render(<ReverseLookupForm />);
+    await userEvent.setup().click(screen.getByText('History'));
+
+    act(() => mockCompletionOptions.onFinish('tip of a shoelace', '**Aglet** (AG-lit) *noun*'));
+
+    expect(screen.getByText('Aglet')).toBeInTheDocument();
+    expect(screen.getByText('tip of a shoelace')).toBeInTheDocument();
   });
 
   it('displays language selector with correct initial value', () => {
