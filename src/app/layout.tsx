@@ -6,7 +6,7 @@ import { chillax, satoshi } from '@/lib/fonts';
 
 export const metadata: Metadata = {
   title: 'Word Finder',
-  description: 'Word finder powered by GPT 4',
+  description: 'Word finder powered by Claude',
   icons: {
     icon: [
       { url: '/favicon.svg', type: 'image/svg+xml' }

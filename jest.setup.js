@@ -78,45 +78,6 @@ jest.mock('next/server', () => {
   };
 });
 
-// Mock OpenAI
-jest.mock('openai-edge', () => {
-  const mockCreateChatCompletion = jest.fn().mockResolvedValue({
-    status: 200,
-    body: new ReadableStream({
-      start(controller) {
-        controller.enqueue(
-          new TextEncoder().encode(
-            JSON.stringify({
-              choices: [
-                {
-                  delta: { content: 'Test response' },
-                  index: 0,
-                  finish_reason: null
-                }
-              ]
-            })
-          )
-        );
-        controller.close();
-      }
-    })
-  });
-
-  const mockOpenAI = {
-    createChatCompletion: mockCreateChatCompletion
-  };
-
-  return {
-    Configuration: jest.fn().mockImplementation(() => ({})),
-    OpenAIApi: jest.fn().mockImplementation(() => mockOpenAI),
-    ChatCompletionRequestMessageRoleEnum: {
-      System: 'system',
-      User: 'user',
-      Assistant: 'assistant'
-    }
-  };
-});
-
 // Mock Redis
 jest.mock('redis', () => {
   const mockRedisClient = {
@@ -165,4 +126,4 @@ global.ChatCompletionRequestMessageRoleEnum = {
 // Set up environment variables for tests
 process.env.REDIS_URL = 'redis://localhost:6379';
 process.env.ADMIN_PASSWORD = 'testpassword';
-process.env.OPENAI_API_KEY = 'test-api-key'; 
+process.env.ANTHROPIC_KEY = 'test-api-key';

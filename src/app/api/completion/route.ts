@@ -1,20 +1,9 @@
-import {
-  ChatCompletionRequestMessageRoleEnum,
-  Configuration,
-  OpenAIApi,
-} from "openai-edge";
-import { OpenAIStream, StreamingTextResponse } from "ai";
+import Anthropic from "@anthropic-ai/sdk";
 
 export const runtime = "edge";
 
-const apiConfig = new Configuration({
-  apiKey: process.env.OPENAI_API_KEY!,
-});
-
-const openai = new OpenAIApi(apiConfig);
-
-function buildPrompt(prompt: string, language: string) {
-  const system_message = `Using language: ${language}. As a reverse dictionary in the target language, you'll be given descriptors of a single word. From these, suggest a single word that closely matches the given descriptors in ${language}. In your response, include the following for that one word, nicely formatted in Markdown:
+function buildSystemPrompt(language: string) {
+  return `Using language: ${language}. As a reverse dictionary in the target language, you'll be given descriptors of a single word. From these, suggest a single word that closely matches the given descriptors in ${language}. In your response, include the following for that one word, nicely formatted in Markdown:
 
   **Single Word** (Pronunciation) *Part of Speech*
   --*new line *--
@@ -26,7 +15,7 @@ function buildPrompt(prompt: string, language: string) {
   --*blank new line*--
   Etymology: A brief explanation of the word's origin.
   --*blank new line*--
-  Alternatives (underline, include "Alternatives" simply the alternatives in ${language}, each alternative in a single line separated by a comma)
+  _Alternatives_: (translate this label into ${language}; list the alternatives in ${language}, all on a single line separated by commas; Markdown only, no HTML tags)
   
   IMPORTANT: The pronunciation guide in parentheses should be simple and accurate, as it will be used for text-to-speech features.
 
@@ -49,49 +38,76 @@ For example, a response might look like this for a word in the Nepali language:
 
 _वैकल्पिकहरू_: सुस्ती, अकर्मण्यता, निष्क्रियता
 `;
-
-  const systemMessage = {
-    role: ChatCompletionRequestMessageRoleEnum.System,
-    content: system_message,
-  };
-
-  const userPrompt = {
-    role: ChatCompletionRequestMessageRoleEnum.User,
-    content: prompt,
-  };
-
-  return [systemMessage, userPrompt];
 }
 
-async function parseRequest(req: Request) {
-  const { prompt, language } = await req.json();
-  return { prompt, language };
-}
-
-function generateKey(prompt: string) {
-  return JSON.stringify(prompt);
-}
-
-async function requestOpenAI(messages: any) {
-  const response = await openai.createChatCompletion({
-    model: "gpt-4o-mini",
-    stream: true,
-    messages: messages,
-    max_tokens: 1000,
-    temperature: 0.1,
+function errorResponse() {
+  return new Response("Word lookup is unavailable right now. Please try again later.", {
+    status: 502,
   });
-  return response;
 }
 
-function handleOpenAIResponse(response: any, key: string) {
-  const stream = OpenAIStream(response);
-  return new StreamingTextResponse(stream);
+async function* streamText(prompt: string, language: string) {
+  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_KEY });
+  const events = await client.messages.create({
+    model: "claude-haiku-5-5",
+    // Thinking is on by default and counts toward this limit.
+    max_tokens: 4000,
+    output_config: { effort: "low" },
+    system: buildSystemPrompt(language),
+    messages: [{ role: "user", content: prompt }],
+    stream: true,
+  });
+
+  for await (const event of events) {
+    if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+      yield event.delta.text;
+    } else if (event.type === "message_delta" && event.delta.stop_reason !== "end_turn") {
+      console.error("Claude stopped early:", event.delta.stop_reason);
+    }
+  }
 }
 
 export async function POST(req: Request) {
-  const { prompt, language } = await parseRequest(req);
-  const key = generateKey(prompt);
-  const messages = buildPrompt(prompt, language);
-  const response = await requestOpenAI(messages);
-  return handleOpenAIResponse(response, key);
+  const { prompt, language } = await req.json();
+  const text = streamText(prompt, language);
+
+  // Wait for the first text before responding, so that API errors and refusals
+  // become an error status instead of an empty 200.
+  let first: IteratorResult<string, void>;
+  try {
+    first = await text.next();
+  } catch (error) {
+    if (error instanceof Anthropic.APIError) {
+      console.error("Claude API error:", error.status, error.message);
+    } else {
+      console.error("Claude request failed:", error);
+    }
+    return errorResponse();
+  }
+  if (first.done) return errorResponse();
+
+  const encoder = new TextEncoder();
+  const firstText = first.value;
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(encoder.encode(firstText));
+    },
+    async pull(controller) {
+      try {
+        const { done, value } = await text.next();
+        if (done) controller.close();
+        else controller.enqueue(encoder.encode(value));
+      } catch (error) {
+        console.error("Claude stream failed:", error);
+        controller.error(error);
+      }
+    },
+    async cancel() {
+      await text.return();
+    },
+  });
+
+  return new Response(body, {
+    headers: { "Content-Type": "text/plain; charset=utf-8" },
+  });
 }

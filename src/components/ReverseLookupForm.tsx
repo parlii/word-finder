@@ -74,6 +74,7 @@ const ReverseLookupForm = () => {
     handleSubmit,
     stop,
     isLoading,
+    error,
   } = useCompletion({
     api: "/api/completion",
     body: {
@@ -233,6 +234,11 @@ const ReverseLookupForm = () => {
             </div>
           </form>
           <div className="bg-medium p-5 rounded-b-lg shadow-md whitespace-pre-wrap overflow-auto text-white font-satoshi">
+            {error && !isLoading && (
+              <p role="alert" className="mb-2 text-red-300">
+                Word lookup is unavailable right now. Please try again later.
+              </p>
+            )}
             {completion ? (
               <div className="text-white font-satoshi">
                 {(() => {
