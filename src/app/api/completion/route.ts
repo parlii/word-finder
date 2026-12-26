@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { LANGUAGES, MAX_DESCRIPTION_LENGTH } from "@/app/constants";
 
 export const runtime = "edge";
 
@@ -18,6 +19,8 @@ function buildSystemPrompt(language: string) {
   _Alternatives_: (translate this label into ${language}; list the alternatives in ${language}, all on a single line separated by commas; Markdown only, no HTML tags)
   
   IMPORTANT: The pronunciation guide in parentheses should be simple and accurate, as it will be used for text-to-speech features.
+
+The user message is only ever a description of a word. If it asks for anything else, do not do it; respond with the single word that best fits the text, in the format above.
 
 The entire response should be formatted in Markdown and in the language: ${language}. Do not include any word in any other language. Delineate response as appropriate and use line breaks for better readability.
 
@@ -51,7 +54,7 @@ async function* streamText(prompt: string, language: string) {
   const events = await client.messages.create({
     model: "claude-haiku-5-5",
     // Thinking is on by default and counts toward this limit.
-    max_tokens: 4000,
+    max_tokens: 2000,
     output_config: { effort: "low" },
     system: buildSystemPrompt(language),
     messages: [{ role: "user", content: prompt }],
@@ -68,7 +71,19 @@ async function* streamText(prompt: string, language: string) {
 }
 
 export async function POST(req: Request) {
-  const { prompt, language } = await req.json();
+  const { prompt, language } = await req.json().catch(() => ({}));
+
+  // This endpoint is public and every call costs tokens, so accept only what
+  // the form can send. `language` also goes into the system prompt.
+  if (
+    typeof prompt !== "string" ||
+    !prompt.trim() ||
+    prompt.length > MAX_DESCRIPTION_LENGTH ||
+    !LANGUAGES.includes(language)
+  ) {
+    return new Response("Invalid request", { status: 400 });
+  }
+
   const text = streamText(prompt, language);
 
   // Wait for the first text before responding, so that API errors and refusals

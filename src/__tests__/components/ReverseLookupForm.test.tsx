@@ -1,5 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { SUGGESTIONS } from '@/lib/suggestions';
 import ReverseLookupForm from '@/components/ReverseLookupForm';
 
 // Mock the react-markdown module
@@ -9,12 +10,13 @@ jest.mock('react-markdown/lib/react-markdown', () => ({
 
 // Mock the useCompletion hook
 const mockSetCompletion = jest.fn();
+const mockHandleInputChange = jest.fn();
 jest.mock('ai/react', () => ({
   useCompletion: () => ({
     completion: '',
     setCompletion: mockSetCompletion,
     input: '',
-    handleInputChange: jest.fn(),
+    handleInputChange: mockHandleInputChange,
     handleSubmit: jest.fn(),
     stop: jest.fn(),
     isLoading: false,
@@ -77,13 +79,14 @@ describe('ReverseLookupForm Component', () => {
     });
   });
 
-  it('calls the suggest API when suggest button is clicked', async () => {
+  it('fills in a suggestion when suggest button is clicked', async () => {
     const user = userEvent.setup();
     render(<ReverseLookupForm />);
 
     await user.click(screen.getByText('Suggest'));
 
-    expect(global.fetch).toHaveBeenCalledWith('/api/suggest');
+    const description = mockHandleInputChange.mock.calls[0][0].target.value;
+    expect(SUGGESTIONS).toContain(description);
   });
 
   it('displays language selector with correct initial value', () => {

@@ -22,7 +22,7 @@ Unlike traditional dictionaries that require you to know the word to find its me
 
 ### Prerequisites
 
-- Node.js 20 or higher
+- Node.js 26 or higher
 - npm or yarn
 - Anthropic API key
 - Vercel account (for KV storage)

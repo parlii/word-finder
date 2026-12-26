@@ -1,3 +1,19 @@
+export const LANGUAGES = [
+  "English",
+  "Spanish",
+  "French",
+  "German",
+  "Italian",
+  "Portuguese",
+  "Japanese",
+  "Korean",
+  "Chinese",
+  "Hindi",
+  "Russian",
+  "Nepali",
+];
+
+export const MAX_DESCRIPTION_LENGTH = 300;
 
 export const response_format = `
 Example response:
