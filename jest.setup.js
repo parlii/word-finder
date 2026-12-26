@@ -78,27 +78,6 @@ jest.mock('next/server', () => {
   };
 });
 
-// Mock Redis
-jest.mock('redis', () => {
-  const mockRedisClient = {
-    on: jest.fn().mockImplementation((event, callback) => {
-      if (event === 'connect') {
-        callback();
-      }
-      return mockRedisClient;
-    }),
-    connect: jest.fn().mockResolvedValue(undefined),
-    quit: jest.fn().mockResolvedValue(undefined),
-    get: jest.fn().mockResolvedValue(null),
-    set: jest.fn().mockResolvedValue('OK'),
-    del: jest.fn().mockResolvedValue(1)
-  };
-
-  return {
-    createClient: jest.fn().mockReturnValue(mockRedisClient)
-  };
-});
-
 // Mock AI package
 jest.mock('ai', () => {
   return {
@@ -124,6 +103,4 @@ global.ChatCompletionRequestMessageRoleEnum = {
 };
 
 // Set up environment variables for tests
-process.env.REDIS_URL = 'redis://localhost:6379';
-process.env.ADMIN_PASSWORD = 'testpassword';
 process.env.ANTHROPIC_KEY = 'test-api-key';

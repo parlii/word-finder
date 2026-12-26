@@ -4,6 +4,7 @@ import { MAX_DESCRIPTION_LENGTH } from "@/app/constants";
 import { useCompletion } from "ai/react";
 import { useState, useRef, useEffect, ReactNode } from "react";
 import { extractWordInfo } from "@/lib/extractWord";
+import { saveToHistory } from "@/lib/history";
 import { nextSuggestion } from "@/lib/suggestions";
 import WordHistory from "./WordHistory";
 
@@ -24,7 +25,6 @@ const ReverseLookupForm = () => {
   const [showHistory, setShowHistory] = useState<boolean>(false);
   const [historyUpdated, setHistoryUpdated] = useState<boolean>(false);
   const [isMobile, setIsMobile] = useState<boolean>(false);
-  const [isHistoryLoading, setIsHistoryLoading] = useState<boolean>(false);
 
   // Check if the device is mobile based on screen width
   useEffect(() => {
@@ -70,37 +70,18 @@ const ReverseLookupForm = () => {
     body: {
       language: language,
     },
-    onFinish: async (prompt, completion) => {
-      // Try to save to history when we get a completion
-      try {
-        setIsHistoryLoading(true);
-        const wordInfo = extractWordInfo(completion);
-        if (wordInfo && wordInfo.word) {
-          const response = await fetch('/api/history', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              word: wordInfo.word,
-              pronunciation: wordInfo.pronunciation,
-              description: prompt,
-              language: language,
-              completion: completion // Save the full completion response
-            }),
-          });
-
-          if (response.ok) {
-            // Trigger history component to refresh
-            setHistoryUpdated(prev => !prev);
-          }
-        }
-      } catch (error) {
-        console.error('Failed to save to history:', error);
-        // App continues to work even if history saving fails
-      } finally {
-        setIsHistoryLoading(false);
-      }
+    onFinish: (prompt, completion) => {
+      const wordInfo = extractWordInfo(completion);
+      if (!wordInfo?.word) return;
+      saveToHistory({
+        word: wordInfo.word,
+        description: prompt,
+        language,
+        timestamp: Date.now(),
+        completion,
+      });
+      // Trigger history component to refresh
+      setHistoryUpdated(prev => !prev);
     }
   });
 
