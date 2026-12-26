@@ -7,11 +7,6 @@ import { chillax, satoshi } from '@/lib/fonts';
 export const metadata: Metadata = {
   title: 'Word Finder',
   description: 'Word finder powered by Claude',
-  icons: {
-    icon: [
-      { url: '/favicon.svg', type: 'image/svg+xml' }
-    ]
-  }
 }
 
 export default function RootLayout({
@@ -22,9 +17,6 @@ export default function RootLayout({
   return (
     <>
       <html lang="en" className={`${chillax.variable} ${satoshi.variable}`}>
-        <head>
-          <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-        </head>
         <body className={`${chillax.className}`}>{children}</body>
         <Analytics />
       </html>
