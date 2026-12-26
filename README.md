@@ -10,7 +10,7 @@ Unlike traditional dictionaries that require you to know the word to find its me
 
 ## ✨ Features
 
-- **AI-Powered Word Finding**: Uses OpenAI's GPT-4 to find the perfect word based on your description
+- **AI-Powered Word Finding**: Uses Anthropic's Claude Haiku to find the perfect word based on your description
 - **Multi-Language Support**: Find words in English, Spanish, French, German, Italian, Portuguese, Japanese, Korean, Chinese, Hindi, and more
 - **Audio Pronunciation**: Hear the correct pronunciation of found words with a single click
 - **Word History**: Keep track of your previously found words for easy reference
@@ -22,9 +22,9 @@ Unlike traditional dictionaries that require you to know the word to find its me
 
 ### Prerequisites
 
-- Node.js 18 or higher
+- Node.js 26 or higher
 - npm or yarn
-- OpenAI API key
+- Anthropic API key
 - Vercel account (for KV storage)
 
 ### Installation
@@ -43,7 +43,7 @@ Unlike traditional dictionaries that require you to know the word to find its me
 3. **Set up environment variables**
    Create a `.env.local` file in the root directory with the following variables:
    ```
-   OPENAI_API_KEY=your_openai_api_key
+   ANTHROPIC_KEY=your_anthropic_api_key
    REDIS_URL=your_redis_url_or_vercel_kv_url
    ADMIN_PASSWORD=password_for_clearing_history
    ```
@@ -76,7 +76,7 @@ Unlike traditional dictionaries that require you to know the word to find its me
 - **Styling**: CSS with custom design system
 - **State Management**: React Hooks
 - **API**: Next.js API Routes
-- **AI**: OpenAI GPT-4
+- **AI**: Claude Haiku 5.5
 - **Storage**: Vercel KV (Redis)
 - **Testing**: Jest, React Testing Library
 - **CI/CD**: GitHub Actions, Vercel
@@ -120,7 +120,7 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 
 ## 🙏 Acknowledgements
 
-- OpenAI for the GPT-4 API
+- Anthropic for the Claude API
 - Vercel for hosting and KV storage
 - The Next.js team for the amazing framework
 - [Prakriti Rai](https://raipk.com/) for UI design help and support

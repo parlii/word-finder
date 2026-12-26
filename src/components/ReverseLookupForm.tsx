@@ -1,9 +1,10 @@
 import LanguageSelector from "./LanguageSelector";
 import { ReactMarkdown } from "react-markdown/lib/react-markdown";
-import { response_format } from "@/app/constants";
+import { MAX_DESCRIPTION_LENGTH } from "@/app/constants";
 import { useCompletion } from "ai/react";
 import { useState, useRef, useEffect, ReactNode } from "react";
 import { extractWordInfo } from "@/lib/extractWord";
+import { nextSuggestion } from "@/lib/suggestions";
 import WordHistory from "./WordHistory";
 
 interface ReactMarkdownWithPronunciationProps {
@@ -49,21 +50,10 @@ const ReverseLookupForm = () => {
     setLanguage(event.target.value);
   };
 
-  const handleSuggest = async () => {
-    try {
-      const response = await fetch('/api/suggest');
-      const data = await response.json();
-      if (data.description) {
-        // Create the input change event
-        const event = {
-          target: { value: data.description }
-        } as React.ChangeEvent<HTMLTextAreaElement>;
-        // Update the input field
-        handleInputChange(event);
-      }
-    } catch (error) {
-      console.error('Failed to fetch suggestion:', error);
-    }
+  const handleSuggest = () => {
+    handleInputChange({
+      target: { value: nextSuggestion() }
+    } as React.ChangeEvent<HTMLTextAreaElement>);
   };
 
   const {
@@ -74,6 +64,7 @@ const ReverseLookupForm = () => {
     handleSubmit,
     stop,
     isLoading,
+    error,
   } = useCompletion({
     api: "/api/completion",
     body: {
@@ -191,6 +182,7 @@ const ReverseLookupForm = () => {
                 value={input}
                 onChange={handleInputChange}
                 rows={3}
+                maxLength={MAX_DESCRIPTION_LENGTH}
                 required
                 className="block flex-grow px-3 py-2 border-2 border-accent bg-dark text-white rounded-lg resize-none focus:border-accent focus:outline-none transition-shadow font-satoshi"
                 placeholder="Enter the description of the word you want to find"
@@ -233,6 +225,11 @@ const ReverseLookupForm = () => {
             </div>
           </form>
           <div className="bg-medium p-5 rounded-b-lg shadow-md whitespace-pre-wrap overflow-auto text-white font-satoshi">
+            {error && !isLoading && (
+              <p role="alert" className="mb-2 text-red-300">
+                Word lookup is unavailable right now. Please try again later.
+              </p>
+            )}
             {completion ? (
               <div className="text-white font-satoshi">
                 {(() => {

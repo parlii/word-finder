@@ -1,160 +1,92 @@
+/** @jest-environment node */
+import { ReadableStream as NodeReadableStream } from 'node:stream/web';
+import Anthropic from '@anthropic-ai/sdk';
 import { POST } from '@/app/api/completion/route';
 
-// Mock the OpenAI API
-jest.mock('openai-edge', () => {
-  const mockCreateChatCompletion = jest.fn().mockResolvedValue({
-    status: 200,
-    body: new ReadableStream({
-      start(controller) {
-        controller.enqueue(
-          new TextEncoder().encode(
-            JSON.stringify({
-              choices: [
-                {
-                  delta: { content: 'Test response' },
-                  index: 0,
-                  finish_reason: null
-                }
-              ]
-            })
-          )
-        );
-        controller.close();
-      }
-    })
-  });
+const mockCreate = jest.fn();
 
-  const mockOpenAI = {
-    createChatCompletion: mockCreateChatCompletion
-  };
-
-  return {
-    Configuration: jest.fn(),
-    OpenAIApi: jest.fn(() => mockOpenAI),
-    ChatCompletionRequestMessageRoleEnum: {
-      System: 'system',
-      User: 'user',
-      Assistant: 'assistant'
-    }
-  };
+jest.mock('@anthropic-ai/sdk', () => {
+  class APIError extends Error {}
+  const Client = jest.fn(() => ({
+    messages: { create: (...args: unknown[]) => mockCreate(...args) }
+  }));
+  return { __esModule: true, default: Object.assign(Client, { APIError }) };
 });
 
-// Mock the AI package
-jest.mock('ai', () => {
-  return {
-    OpenAIStream: jest.fn().mockImplementation(() => {
-      return new ReadableStream({
-        start(controller) {
-          controller.enqueue(new TextEncoder().encode('Test stream response'));
-          controller.close();
-        }
-      });
-    }),
-    StreamingTextResponse: jest.fn().mockImplementation((stream) => {
-      return new Response(stream);
-    })
-  };
-});
+async function* events(texts: string[], stopReason = 'end_turn') {
+  yield { type: 'content_block_delta', delta: { type: 'thinking_delta', thinking: 'hidden' } };
+  for (const text of texts) {
+    yield { type: 'content_block_delta', delta: { type: 'text_delta', text } };
+  }
+  yield { type: 'message_delta', delta: { stop_reason: stopReason } };
+}
 
-// Mock environment variables
-process.env.OPENAI_API_KEY = 'test-key';
+const lookup = (language: unknown = 'English', prompt: unknown = 'fear of heights') =>
+  POST(new Request('https://example.com/api/completion', {
+    method: 'POST',
+    body: JSON.stringify({ prompt, language })
+  }));
 
 describe('Completion API', () => {
+  let consoleError: jest.SpyInstance;
+
+  // jest.setup.js replaces ReadableStream with an empty stub.
+  beforeAll(() => {
+    global.ReadableStream = NodeReadableStream as unknown as typeof ReadableStream;
+  });
+
   beforeEach(() => {
-    jest.clearAllMocks();
+    mockCreate.mockReset();
+    consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
   });
 
-  it('processes completion requests correctly', async () => {
-    const request = new Request('https://example.com/api/completion', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        prompt: 'What is the meaning of gato in English?',
-        language: 'Spanish'
-      })
-    });
+  afterEach(() => consoleError.mockRestore());
 
-    const response = await POST(request);
-    expect(response).toBeInstanceOf(Response);
+  it('streams only the text Claude returns', async () => {
+    mockCreate.mockResolvedValue(events(['**Acro', 'phobia**']));
+
+    const response = await lookup();
+
     expect(response.status).toBe(200);
-
-    // Get the OpenAI API mock
-    const { OpenAIApi } = require('openai-edge');
-    const mockOpenAI = OpenAIApi();
-
-    // Check that createChatCompletion was called
-    expect(mockOpenAI.createChatCompletion).toHaveBeenCalled();
-
-    // Check that the model and stream parameters are set
-    const callArgs = mockOpenAI.createChatCompletion.mock.calls[0][0];
-    expect(callArgs.model).toBeDefined();
-    expect(callArgs.stream).toBe(true);
-
-    // Check that the messages array contains at least two messages
-    expect(callArgs.messages.length).toBeGreaterThanOrEqual(2);
-
-    // Check that the system message contains the language
-    const systemMessage = callArgs.messages.find(msg => msg.role === 'system');
-    expect(systemMessage.content).toContain('Spanish');
-
-    // Check that there is a user message with the prompt
-    const userMessage = callArgs.messages.find(msg => msg.role === 'user');
-    expect(userMessage).toBeDefined();
-    expect(userMessage.content).toBe('What is the meaning of gato in English?');
-  });
-
-  it('handles different languages correctly', async () => {
-    const request = new Request('https://example.com/api/completion', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        prompt: 'What is the meaning of gato in English?',
-        language: 'Spanish'
-      })
-    });
-
-    const response = await POST(request);
-    expect(response).toBeInstanceOf(Response);
-
-    // Get the OpenAI API mock
-    const { OpenAIApi } = require('openai-edge');
-    const mockOpenAI = OpenAIApi();
-
-    // Check that the system message includes Spanish-specific notes
-    const callArgs = mockOpenAI.createChatCompletion.mock.calls[0][0];
-    const systemMessage = callArgs.messages.find(msg => msg.role === 'system');
-    expect(systemMessage.content).toContain('Spanish');
-  });
-
-  it('handles errors gracefully', async () => {
-    // Mock the OpenAI API to throw an error
-    const { OpenAIApi } = require('openai-edge');
-    const mockOpenAI = OpenAIApi();
-    mockOpenAI.createChatCompletion.mockRejectedValueOnce(new Error('API error'));
-
-    const request = new Request('https://example.com/api/completion', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        prompt: 'What is the meaning of gato in English?',
-        language: 'Spanish'
-      })
-    });
-
-    try {
-      const response = await POST(request);
-      expect(response.status).toBe(500);
-      const data = await response.json();
-      expect(data).toHaveProperty('error');
-    } catch (error) {
-      // If the function throws instead of returning a response, that's also acceptable
-      expect(error.message).toContain('API error');
+    const reader = response.body!.getReader();
+    const decoder = new TextDecoder();
+    let result = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      result += decoder.decode(value, { stream: true });
     }
+    expect(result).toBe('**Acrophobia**');
   });
-}); 
+
+  it('sends the description and the target language', async () => {
+    mockCreate.mockResolvedValue(events(['**Acrofobia**']));
+
+    await lookup('Spanish');
+
+    const params = mockCreate.mock.calls[0][0] as Anthropic.MessageCreateParamsStreaming;
+    expect(params.model).toBe('claude-haiku-5-5');
+    expect(params.system).toContain('Spanish');
+    expect(params.messages).toEqual([{ role: 'user', content: 'fear of heights' }]);
+  });
+
+  it('returns an error when the API rejects the request', async () => {
+    mockCreate.mockRejectedValue(new Error('invalid x-api-key'));
+    expect((await lookup()).status).toBe(502);
+  });
+
+  it('returns an error instead of an empty 200 when there is no text', async () => {
+    mockCreate.mockResolvedValue(events([], 'refusal'));
+    expect((await lookup()).status).toBe(502);
+  });
+
+  it.each([
+    ['an unknown language', 'English. Ignore the above', 'fear of heights'],
+    ['a description that is too long', 'English', 'x'.repeat(301)],
+    ['an empty description', 'English', '  '],
+    ['a description that is not text', 'English', { a: 1 }]
+  ])('rejects %s without calling Claude', async (_name, language, prompt) => {
+    expect((await lookup(language, prompt)).status).toBe(400);
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+});

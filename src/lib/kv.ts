@@ -57,9 +57,12 @@ export async function getRedisClient(): Promise<RedisClient | null> {
       redisClient = createClient({
         url,
         socket: {
+          connectTimeout: 2000,
           reconnectStrategy: (retries) => {
-            // Exponential backoff with max delay of 5 seconds
-            return Math.min(retries * 100, 5000);
+            // Give up quickly: connect() waits for every retry, so retrying
+            // forever hangs the request until the function times out.
+            if (retries >= 2) return false;
+            return (retries + 1) * 100;
           }
         }
       });
